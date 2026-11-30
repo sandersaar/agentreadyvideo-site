@@ -73,12 +73,12 @@
     {
       "source": "/spec",
       "destination": "/spec/1.0",
-      "permanent": false
+      "permanent": true
     },
     {
       "source": "/spec.html",
       "destination": "/spec/1.0",
-      "permanent": false
+      "permanent": true
     },
     {
       "source": "/adopt",
