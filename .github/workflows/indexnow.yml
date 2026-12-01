@@ -1,0 +1,36 @@
+name: IndexNow
+
+# When Vercel finishes a production deploy of this site (its GitHub integration fires
+# deployment_status), submit the pages whose content changed to IndexNow. The build publishes
+# /sitemap-lastmod.json with the changed list (scripts/lastmod.mjs). The IndexNow key is public
+# by protocol and is read from the live key file, so this job holds no secret.
+
+on:
+  deployment_status:
+
+concurrency:
+  group: indexnow
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    # Only the agentreadyvideo Vercel project deploys this repo, and it names its production
+    # environment "Production". The script also checks that the live manifest commit equals the
+    # deployed commit and fails the run if not.
+    if: >-
+      github.event.deployment_status.state == 'success'
+      && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/indexnow.mjs
+        env:
+          EXPECTED_COMMIT: ${{ github.event.deployment.sha }}

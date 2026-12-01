@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, cpSync, rmSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { createHash } from "node:crypto";
+import { hashPage, resolveManifest, fetchPrevious, toInstant } from "./scripts/lastmod.mjs";
 import { loadStandard, renderSpec, changelogEntries, governance, standardsTable, SPEC_CONTENTS, SPEC_ANCHORS } from "./scripts/standard.mjs";
 
 const root = dirname(new URL(import.meta.url).pathname);
@@ -394,8 +395,9 @@ for (const file of readdirSync(join(root, "src/pages")).sort()) {
   body = withAnchors(withCells(withCode(body)));
   const out = join(dist, meta.out);
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, layout(meta, body));
-  pages.push({ ...meta, body });
+  const html = layout(meta, body);
+  writeFileSync(out, html);
+  pages.push({ ...meta, body, hash: hashPage(html) });
   console.log("built", meta.out);
 }
 
@@ -403,9 +405,22 @@ for (const file of readdirSync(join(root, "src/pages")).sort()) {
 const order = ["/", SPEC, "/quickstart", "/faq", "/implementations", "/schema/1.0/", "/changelog", "/governance"];
 const rank = (p) => (order.includes(p) ? order.indexOf(p) : 99);
 pages.sort((a, b) => rank(a.path) - rank(b.path));
+// lastmod is truthful: it moves only when a page's rendered output changes (scripts/lastmod.mjs).
+// A 404 for the previous manifest means the first deploy. Any other failure fails the build so
+// dates never reset silently. SITEMAP_LASTMOD_OFFLINE=1 skips the fetch for local builds.
+const previous = process.env.SITEMAP_LASTMOD_OFFLINE ? undefined : await fetchPrevious(SITE);
+const manifest = resolveManifest({
+  hashes: Object.fromEntries(pages.map((p) => [p.path, p.hash])),
+  seeds: Object.fromEntries(pages.map((p) => [p.path, p.updated ?? UPDATED])),
+  previous,
+  now: toInstant(new Date()),
+  commit: process.env.VERCEL_GIT_COMMIT_SHA,
+});
+writeFileSync(join(dist, "sitemap-lastmod.json"), JSON.stringify(manifest, null, 2) + "\n");
+console.log(`built sitemap-lastmod.json (${manifest.changed.length} changed${previous ? "" : ", no previous manifest"})`);
 writeFileSync(join(dist, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${p.updated ?? UPDATED}</lastmod></url>`).join("\n")}
+${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${manifest.pages[p.path].lastmod}</lastmod></url>`).join("\n")}
 </urlset>
 `);
 console.log("built sitemap.xml");
