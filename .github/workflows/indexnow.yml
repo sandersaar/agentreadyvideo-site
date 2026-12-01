@@ -14,13 +14,12 @@ concurrency:
 
 jobs:
   submit:
-    # Several Vercel projects can report deployments here. Vercel names each environment
-    # "Production" plus the project name. The script also checks that the live manifest commit
-    # equals the deployed commit and fails the run if not.
+    # Only the agentreadyvideo Vercel project deploys this repo, and it names its production
+    # environment "Production". The script also checks that the live manifest commit equals the
+    # deployed commit and fails the run if not.
     if: >-
       github.event.deployment_status.state == 'success'
-      && startsWith(github.event.deployment.environment, 'Production')
-      && endsWith(github.event.deployment.environment, 'agentreadyvideo')
+      && github.event.deployment.environment == 'Production'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
