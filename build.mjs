@@ -15,7 +15,7 @@ const SITE = "https://agentreadyvideo.org";
 const SPEC = "/spec/1.0";
 const REPO = "https://github.com/sandersaar/agentreadyvideo-site";
 const PUBLISHED = "2026-09-23";
-const UPDATED = "2026-09-24";
+const UPDATED = "2026-12-08";
 const OG_IMAGE = `${SITE}/og.png`;
 const OG_ALT = "Agent-Ready Video (ARV). The open standard that makes video usable by AI agents. Draft 1.0, proposed.";
 // The maintainer of the standard. Every page, JSON-LD block and llms file reads it from here.
@@ -23,6 +23,76 @@ const OG_ALT = "Agent-Ready Video (ARV). The open standard that makes video usab
 // and as the JSON-LD alternateName, and the guard below rejects it anywhere else.
 const MAINTAINER = { name: "AgentTV", url: "https://agenttv.com", formerly: "AgentCDN" };
 const MAINTAINER_LINK = `<a href="${MAINTAINER.url}">${MAINTAINER.name}</a>`;
+
+// ---------- status facts ----------
+// Each status fact lives in one object here. Pages, the layout and llms.txt render them through the
+// {{impl:*}} and {{w3c:*}} macros, and the guard rejects any text that contradicts them.
+const numberWord = (n) => ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][n] ?? String(n);
+const cap = (s) => s[0].toUpperCase() + s.slice(1);
+const plural = (n, one, many = `${one}s`) => (n === 1 ? one : many);
+
+// Implementations of ARV. status "live" counts; by "maintainer" marks the maintainer's own work, so the
+// outside count is derived. selfDeclared stays true until the entry passes the validator.
+const VALIDATOR_RELEASED = false;
+const IMPLEMENTATIONS = [
+  { name: `${MAINTAINER.name} (origin)`, by: "maintainer", kind: "origin", type: "Origin and MCP server", level: "L1", status: "live", selfDeclared: true, url: `${MAINTAINER.url}/.well-known/arv` },
+  { name: `Reference producer (${MAINTAINER.name})`, by: "maintainer", kind: "producer", type: "Producer: writes manifest, catalog, JSON-LD, sitemap and llms.txt for a static site", level: "L1", status: "coming" },
+];
+const LIVE = IMPLEMENTATIONS.filter((i) => i.status === "live");
+const OUTSIDE = LIVE.filter((i) => i.by !== "maintainer");
+if (VALIDATOR_RELEASED === false && LIVE.some((i) => !i.selfDeclared)) throw new Error("an implementation is marked validated, but the validator is not released");
+const implWho = (i) => (i.by === "maintainer" ? `${MAINTAINER.name}'s own ${i.kind}` : i.name);
+const implKinds = () => {
+  const kinds = [...new Set(LIVE.map((i) => i.kind))];
+  return kinds.map((k) => { const n = LIVE.filter((i) => i.kind === k).length; return `${n} ${plural(n, k)}`; }).join(", ");
+};
+const IMPL = {
+  // Short form for the "status at a glance" strip.
+  glance: () => {
+    if (!LIVE.length) return "None live yet";
+    const self = LIVE.filter((i) => i.selfDeclared).length;
+    return `${implKinds()} live${self === LIVE.length ? ", self-declared" : self ? `, ${self} self-declared` : ""}`;
+  },
+  outside: () => (OUTSIDE.length ? `${cap(numberWord(OUTSIDE.length))} ${plural(OUTSIDE.length, "comes", "come")} from outside ${MAINTAINER.name}.` : "No outside implementation exists yet."),
+  // One sentence pair used everywhere the site states how many implementations exist.
+  status: () => LIVE.length
+    ? `${cap(numberWord(LIVE.length))} ${plural(LIVE.length, "implementation is", "implementations are")} live: ${LIVE.map((i) => `${implWho(i)}, ${i.selfDeclared ? "self-declared" : "validated"} at ${i.level}`).join("; ")}. ${IMPL.outside()}`
+    : "No implementation is live yet.",
+  rows: () => IMPLEMENTATIONS.map((i) => `<tr><td>${esc(i.name)}</td><td>${i.level}${i.status === "live" && i.selfDeclared ? ", self-declared" : ""}</td><td>${esc(i.type)}</td><td>${i.status === "live" ? `<a href="${i.url}">live</a>` : `<span class="coming">${i.status}</span>`}</td></tr>`).join("\n"),
+};
+
+// The W3C Community Group, as checked on its page (checked). chairs stays empty until the group picks one.
+// contributed is the date the maintainer contributes the draft under the CLA, or null until that happens.
+const W3C_GROUP = {
+  name: "Agent-Ready Video Community Group",
+  url: "https://www.w3.org/community/agent-ready-video/",
+  cla: "https://www.w3.org/community/about/process/cla/",
+  launched: "2026-10-01",
+  chairs: [],
+  contributed: null,
+  checked: "2026-12-08",
+};
+const W3C = {
+  link: () => `<a href="${W3C_GROUP.url}">W3C ${W3C_GROUP.name}</a>`,
+  status: () => `Launched ${W3C_GROUP.launched}. Anyone with a W3C account may join. ${W3C_GROUP.chairs.length ? `${plural(W3C_GROUP.chairs.length, "Chair")}: ${W3C_GROUP.chairs.join(", ")}.` : "No chair yet."}`,
+  contribution: () => W3C_GROUP.contributed
+    ? `${MAINTAINER.name} contributed the draft to the W3C ${W3C_GROUP.name} under the W3C CLA on ${W3C_GROUP.contributed}.`
+    : `${MAINTAINER.name} will contribute the draft to the W3C ${W3C_GROUP.name} under the W3C CLA.`,
+  interim: () => (W3C_GROUP.contributed ? "" : "Until then, spec text contributions are accepted under the same CLA terms."),
+};
+const factMacros = (text) => text
+  .replace(/\{\{impl:(glance|outside|status|rows)\}\}/g, (_, k) => IMPL[k]())
+  .replace(/\{\{w3c:(link|status|contribution|interim)\}\}/g, (_, k) => W3C[k]())
+  .replace(/\{\{w3c:(url|cla|launched)\}\}/g, (_, k) => W3C_GROUP[k]);
+// Phrases that contradict the facts above. History (changelog entries) is exempt: it records what was true then.
+const STALE = [
+  ...(LIVE.length ? [/\bno (known |listed )?implementations?\b/i, /\bimplementations?\W+(none|no)\b/i] : []),
+  ...(W3C_GROUP.launched ? [/announced for support/i, /five people/i, /\bnot (yet )?formed\b/i, /when it forms/i, /support the proposal/i, /proposed-group-agent-ready-video/i] : []),
+  ...(W3C_GROUP.chairs.length ? [/no chair yet/i] : []),
+  ...(W3C_GROUP.contributed ? [/will contribute the draft/i] : [/\b(contributed|contributes)\b[^.]*\bat launch\b/i]),
+];
+const HISTORY = /<!--history-->[\s\S]*?<!--\/history-->/g;
+const staleIn = (text) => STALE.filter((re) => re.test(plain(text.replace(HISTORY, ""))));
 const CITE = `Agent-Ready Video (ARV) Specification, Draft 1.0 (proposed). ${MAINTAINER.name}, 2026. ${SITE}${SPEC}`;
 const LICENSES = {
   spec: "https://github.com/CommunitySpecification/1.0",
@@ -264,9 +334,9 @@ ${meta.nostatus ? "" : `<p class="status"><span class="dot" aria-hidden="true"><
     <div class="foot-cols">
       <div>
         <p>Maintainer: ${MAINTAINER_LINK}</p>
-        <p>Supporters: the Agent-Ready Video Community Group at W3C is announced for support. <a href="https://www.w3.org/community/blog/2026/09/25/proposed-group-agent-ready-video-community-group/">Support the proposal at W3C</a>.</p>
+        <p>${W3C.link()}: ${W3C.status()}</p>
         <p>Contact: <a href="mailto:team@agentreadyvideo.org">team@agentreadyvideo.org</a></p>
-        <p>Spec text: contributed to the W3C Agent-Ready Video Community Group under the W3C CLA at launch. Code: Apache-2.0. Docs: CC-BY-4.0.</p>
+        <p>Spec text: ${W3C.contribution()} Code: Apache-2.0. Docs: CC-BY-4.0.</p>
         <p>Cite as: Agent-Ready Video (ARV) Specification, Draft 1.0. ${MAINTAINER.name}, 2026. <a href="${SPEC}">${SITE}${SPEC}</a></p>
       </div>
       <nav aria-label="Site index">
@@ -348,7 +418,7 @@ const CHANGELOG_TITLES = {
   "2026-09-24": "Entitlement and payment fields, site launch, registrations",
   "2026-09-23": "Draft 1.0 proposed",
 };
-const changelogList = () => `<ol class="changelog">
+const changelogList = () => `<!--history--><ol class="changelog">
 ${changelogEntries(std).map(({ date, items }) => {
   const dated = /^\d{4}-\d{2}-\d{2}$/.test(date);
   const id = dated ? date : date.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -360,9 +430,9 @@ ${items.map((i) => `  <li>${i}</li>`).join("\n")}
 </ul>
 </li>`;
 }).join("\n")}
-</ol>`;
+</ol><!--/history-->`;
 const macros = (body) => body
-  .replace(/\{\{spec:(toc|conventions|glossary|sections|changes)\}\}/g, (_, k) => spec[k])
+  .replace(/\{\{spec:(toc|conventions|glossary|sections|changes)\}\}/g, (_, k) => (k === "changes" ? `<!--history-->${spec[k]}<!--/history-->` : spec[k]))
   .replace(/\{\{standards-table\}\}/g, () => standardsTable(std, "table-wrap bindings"))
   .replace(/\{\{schema-table\}\}/g, schemaTable)
   .replace(/\{\{changelog\}\}/g, changelogList)
@@ -375,7 +445,11 @@ const macros = (body) => body
   .replace(/\{\{std:(repo|sha|short)\}\}/g, (_, k) => std[k])
   .replace(/\{\{maintainer\}\}/g, MAINTAINER.name)
   .replace(/\{\{maintainer-link\}\}/g, MAINTAINER_LINK)
-  .replace(/\{\{maintainer-formerly\}\}/g, `formerly ${MAINTAINER.formerly}`);
+  .replace(/\{\{maintainer-formerly\}\}/g, `formerly ${MAINTAINER.formerly}`)
+  .replace(/\{\{published\}\}/g, PUBLISHED)
+  .replace(/\{\{updated\}\}/g, UPDATED)
+  .replace(/\{\{changelog:last\}\}/g, () => changelogEntries(std).find((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.date)).date);
+const render = (text) => factMacros(macros(text));
 
 // ---------- pages ----------
 const pages = [];
@@ -387,7 +461,7 @@ for (const file of readdirSync(join(root, "src/pages")).sort()) {
   const meta = JSON.parse(m[1]);
   for (const k of ["title", "description", "path", "out"]) if (!meta[k]?.trim()) throw new Error(`${file}: front matter lacks ${k}`);
   if (meta.path !== "/" && !meta.crumb) throw new Error(`${file}: front matter lacks crumb`);
-  let body = macros(raw.slice(m[0].length))
+  let body = render(raw.slice(m[0].length))
     .replace(/\{\{example:([a-z-]+)\}\}/g, (_, n) => example(n))
     .replace(/\{\{tabs:([a-z]+):([a-z,-]+)\}\}/g, (_, id, list) => tabs(id, list.split(",")))
     .replace(/\{\{cite\}\}/g, CITE)
@@ -455,19 +529,24 @@ const toMarkdown = (html, base) => {
 };
 const specPage = pages.find((p) => p.path === SPEC);
 const faq = pages.find((p) => p.path === "/faq");
-writeFileSync(join(dist, "llms-full.txt"), `# Agent-Ready Video (ARV): full specification text
+const llmsFull = (strip) => `# Agent-Ready Video (ARV): full specification text
 
-> ${STATUS}. Published ${PUBLISHED}, updated ${UPDATED}. Canonical URL: ${SITE}${SPEC}. Maintained by ${MAINTAINER.name}. Spec text: contributed to the W3C Agent-Ready Video Community Group under the W3C CLA at launch.
+> ${STATUS}. Published ${PUBLISHED}, updated ${UPDATED}. Canonical URL: ${SITE}${SPEC}. Maintained by ${MAINTAINER.name}. Spec text: ${W3C.contribution()}
 > Source: ${std.repo} at commit ${std.sha}.
 > Suggested citation: ${CITE}
 
-${toMarkdown(specPage.body, SPEC)}
+${toMarkdown(strip(specPage.body), SPEC)}
 
 ---
 
-${toMarkdown(faq.body, "/faq")}
-`);
+${toMarkdown(strip(faq.body), "/faq")}
+`;
+writeFileSync(join(dist, "llms-full.txt"), llmsFull((b) => b));
 console.log("built llms-full.txt");
+
+// ---------- llms.txt: src/llms.txt with the same macros as the pages ----------
+writeFileSync(join(dist, "llms.txt"), render(readFileSync(join(root, "src/llms.txt"), "utf8")));
+console.log("built llms.txt");
 
 // ---------- guard ----------
 const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
@@ -492,10 +571,18 @@ const resolve = (p) => {
 };
 const ids = (html) => new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
 const required = [SPEC, "/quickstart", "/faq", "/implementations", "/governance", "/changelog"];
+// The status check reads llms-full.txt from its sources, because Markdown drops the history markers.
+const statusText = new Map([[join(dist, "llms-full.txt"), llmsFull((b) => b.replace(HISTORY, ""))]]);
 for (const f of walk(dist)) {
   if (!/\.(html|txt|json|css|svg|xml|js)$/.test(f)) continue;
   const t = readFileSync(f, "utf8");
   for (const re of banned) if (re.test(t)) throw new Error(`banned text ${re} in ${f}`);
+  if (/\.(html|txt)$/.test(f)) {
+    const stale = staleIn(statusText.get(f) ?? t);
+    if (stale.length) throw new Error(`text contradicts the status facts in build.mjs (${stale.join(", ")}) in ${f}`);
+    const left = t.match(/\{\{[a-z][\w:-]*\}\}/);
+    if (left) throw new Error(`unexpanded macro ${left[0]} in ${f}`);
+  }
   if (formerName.test(t.replace(formerAllowed, ""))) throw new Error(`former maintainer name outside "formerly ${MAINTAINER.formerly}" in ${f}`);
   const en = t.match(/.{0,12}–.{0,12}/g) || [];
   for (const hit of en) if (!/\d\s*–\s*\d/.test(hit)) throw new Error(`en dash outside a numeric range in ${f}: ${hit}`);
