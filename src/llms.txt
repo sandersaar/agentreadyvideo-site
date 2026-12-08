@@ -1,6 +1,6 @@
 # Agent-Ready Video (ARV)
 
-> Agent-Ready Video (ARV) is an open standard that makes video usable by AI agents. It binds existing standards (schema.org, Media Fragments, video sitemaps, llms.txt, IndexNow, RSL, AIPREF, MCP, WebMCP, NLWeb, A2A, JSON Schema and JWS, and common players) into one manifest, one validator and one badge. It adds five things: range-addressed moments, per-moment rights, typed evidence, player-neutral playback, and signed usage receipts. Optional entitlement and payment fields say when a moment needs a linked account or payment. Status: Draft 1.0, proposed. Maintained by AgentTV (formerly AgentCDN).
+> Agent-Ready Video (ARV) is an open standard that makes video usable by AI agents. It binds existing standards (schema.org, Media Fragments, video sitemaps, llms.txt, IndexNow, RSL, AIPREF, MCP, WebMCP, NLWeb, A2A, JSON Schema and JWS, and common players) into one manifest, one validator and one badge. It adds five things: range-addressed moments, per-moment rights, typed evidence, player-neutral playback, and signed usage receipts. Optional entitlement and payment fields say when a moment needs a linked account or payment. Status: Draft 1.0, proposed. Maintained by {{maintainer}} ({{maintainer-formerly}}).
 
 ## What this is
 
@@ -20,7 +20,7 @@
 - [Specification, Draft 1.0](https://agentreadyvideo.org/spec/1.0): the canonical, versioned spec. Purpose, scope, key terms, core objects, bindings, conformance, changes, how to cite. https://agentreadyvideo.org/spec redirects to the latest version.
 - [Quick start](https://agentreadyvideo.org/quickstart): reach level L1 on a static site in five minutes with copyable files.
 - [FAQ](https://agentreadyvideo.org/faq): sixteen common questions with short, quotable answers.
-- [Implementations](https://agentreadyvideo.org/implementations): none yet; how to list yours.
+- [Implementations](https://agentreadyvideo.org/implementations): {{impl:status}} How to list yours.
 - [Schema index](https://agentreadyvideo.org/schema/1.0/): seven objects. Each JSON Schema lives at https://agentreadyvideo.org/schema/1.0/<name>.schema.json, and its $id equals that URL. Example: https://agentreadyvideo.org/schema/1.0/moment.schema.json
 - [Changelog](https://agentreadyvideo.org/changelog): dated changes to the spec, examples, site and process.
 - [Governance](https://agentreadyvideo.org/governance): maintainer, licenses, how a feature becomes required, status and roadmap, how to contribute.
@@ -36,8 +36,8 @@
 
 ## License
 
-- Spec text: contributed to the W3C Agent-Ready Video Community Group under the W3C CLA at launch. Code: Apache-2.0. Docs: CC-BY-4.0.
-- Suggested citation: Agent-Ready Video (ARV) Specification, Draft 1.0 (proposed). AgentTV, 2026. https://agentreadyvideo.org/spec/1.0
+- Spec text: {{w3c:contribution}} Code: Apache-2.0. Docs: CC-BY-4.0.
+- Suggested citation: Agent-Ready Video (ARV) Specification, Draft 1.0 (proposed). {{maintainer}}, 2026. https://agentreadyvideo.org/spec/1.0
 - Contact: team@agentreadyvideo.org
 
 ## Example questions
@@ -47,4 +47,4 @@
 - What does a site need to reach ARV L1? (https://agentreadyvideo.org/quickstart)
 - Why must search results never include a stream URL?
 - Does the player stop at the end of a moment? (No. Start only: https://agentreadyvideo.org/faq#does-the-player-stop)
-- Is ARV a W3C standard? (No. A Community Group is proposed: https://agentreadyvideo.org/faq#w3c-standard)
+- Is ARV a W3C standard? (No. It is a draft. A W3C Community Group exists for it: {{w3c:url}}. {{w3c:status}} Answer: https://agentreadyvideo.org/faq#w3c-standard)
